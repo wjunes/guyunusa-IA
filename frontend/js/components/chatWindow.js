@@ -138,13 +138,124 @@ export function finalizeStream(ref, buffer) {
     copyBtn.setAttribute('aria-label', 'Copiar');
     copyBtn.innerHTML = iconCopy();
 
-    const captured = buffer; // captura local del closure
+    const captured = buffer;
     copyBtn.addEventListener('click', () => doCopy(copyBtn, captured));
 
     meta.appendChild(timeEl);
     meta.appendChild(copyBtn);
+
+    // Botones de descarga contextuales según el contenido del bloque de código
+    const downloadBtns = buildDownloadButtons(ref.bubbleEl, captured);
+    downloadBtns.forEach(btn => meta.appendChild(btn));
+
     ref.bodyEl.appendChild(meta);
   }
+}
+
+/**
+ * Detecta si hay bloques de código en la burbuja y genera botones de descarga
+ * con el formato adecuado (CSV, MD, TXT).
+ * @param {HTMLElement} bubbleEl
+ * @param {string} rawText — texto plano de la respuesta (para extracción)
+ * @returns {HTMLButtonElement[]}
+ */
+export function buildDownloadButtons(bubbleEl, rawText) {
+  const codeEl = bubbleEl?.querySelector('pre code');
+  if (!codeEl) return [];
+
+  const codeText = codeEl.textContent || '';
+  const formats = detectDownloadFormats(rawText, codeText);
+  return formats.map(({ label, icon, filename, content }) => {
+    const btn = document.createElement('button');
+    btn.className = 'c-message__download-btn';
+    btn.title = `Descargar ${filename}`;
+    btn.setAttribute('aria-label', `Descargar ${label}`);
+    btn.innerHTML = `${icon}<span class="c-message__download-label">${label}</span>`;
+    btn.addEventListener('click', () => downloadFile(content, filename));
+    return btn;
+  });
+}
+
+/**
+ * Decide qué formatos ofrecer según el contenido del bloque de código.
+ * Siempre ofrece TXT. Agrega CSV si parece una tabla CSV. Agrega MD si hay markdown.
+ */
+function detectDownloadFormats(rawText, codeText) {
+  const formats = [];
+  const linesAll = codeText.trim().split('\n');
+
+  // ¿Es CSV? — si la mayoría de las líneas tienen comas y tienen igual cantidad de columnas
+  const isCsv = (() => {
+    if (linesAll.length < 2) return false;
+    const counts = linesAll.map(l => (l.match(/,/g) || []).length);
+    const maxCount = Math.max(...counts);
+    if (maxCount === 0) return false;
+    // Al menos 60% de las líneas tienen la misma cantidad de comas que la primera
+    const consistent = counts.filter(c => c === counts[0]).length / counts.length;
+    return consistent >= 0.6;
+  })();
+
+  // ¿Tiene markdown? — si el rawText tiene #, **, *, -, ```
+  const isMd = /^#{1,6}\s|^\*\*|^\* |\*\*.*\*\*|^- /m.test(rawText);
+
+  if (isCsv) {
+    formats.push({
+      label: 'CSV',
+      icon: iconCsv(),
+      filename: 'datos.csv',
+      content: { text: codeText, type: 'csv' },
+    });
+  }
+
+  if (isMd && !isCsv) {
+    formats.push({
+      label: 'Markdown',
+      icon: iconMd(),
+      filename: 'respuesta.md',
+      content: { text: rawText, type: 'md' },
+    });
+  }
+
+  // Siempre TXT del bloque de código
+  formats.push({
+    label: 'TXT',
+    icon: iconTxt(),
+    filename: 'datos.txt',
+    content: { text: codeText, type: 'txt' },
+  });
+
+  return formats;
+}
+
+function downloadFile({ text, type }, filename) {
+  const isCsv = type === 'csv';
+  const mime = isCsv ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8';
+  const bom = isCsv ? '﻿' : ''; // BOM para Excel UTF-8 con tildes y ñ
+  const blob = new Blob([bom + text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function iconCsv() {
+  return `<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+    <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1L14 5.5zM8.5 9.5a.5.5 0 0 0-1 0v1.5H6a.5.5 0 0 0 0 1h1.5V13.5a.5.5 0 0 0 1 0V12H10a.5.5 0 0 0 0-1H8.5z"/>
+  </svg>`;
+}
+function iconMd() {
+  return `<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+    <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1L14 5.5zM4.5 11h1V8l1.5 1.5L8.5 8v3h1V7h-1l-1.5 1.5L5.5 7h-1z"/>
+  </svg>`;
+}
+function iconTxt() {
+  return `<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+    <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1L14 5.5zM5 11.5V13h1v-1.5h1V11H4v.5zM8 11v2h1v-2h1v-.5H7V11zM10.5 13H11v-2h1v-.5h-2.5V11h1z"/>
+  </svg>`;
 }
 
 /** Cancela el stream mostrando el error en la burbuja. */
