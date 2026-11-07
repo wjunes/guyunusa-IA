@@ -154,9 +154,9 @@ export function finalizeStream(ref, buffer) {
 
 /**
  * Detecta si hay bloques de código en la burbuja y genera botones de descarga
- * con el formato adecuado (CSV, MD, TXT).
+ * con el formato adecuado: Excel (.xlsx real via SheetJS), CSV, TXT, MD.
  * @param {HTMLElement} bubbleEl
- * @param {string} rawText — texto plano de la respuesta (para extracción)
+ * @param {string} rawText — texto plano de la respuesta (para detección y MD)
  * @returns {HTMLButtonElement[]}
  */
 export function buildDownloadButtons(bubbleEl, rawText) {
@@ -165,86 +165,160 @@ export function buildDownloadButtons(bubbleEl, rawText) {
 
   const codeText = codeEl.textContent || '';
   const formats = detectDownloadFormats(rawText, codeText);
-  return formats.map(({ label, icon, filename, content }) => {
+  return formats.map(({ label, icon, filename, action }) => {
     const btn = document.createElement('button');
     btn.className = 'c-message__download-btn';
     btn.title = `Descargar ${filename}`;
     btn.setAttribute('aria-label', `Descargar ${label}`);
     btn.innerHTML = `${icon}<span class="c-message__download-label">${label}</span>`;
-    btn.addEventListener('click', () => downloadFile(content, filename));
+    btn.addEventListener('click', () => action());
     return btn;
   });
 }
 
 /**
+ * Parsea CSV respetando campos entre comillas con comas internas.
+ * @param {string} text
+ * @returns {string[][]}
+ */
+function parseCsv(text) {
+  const rows = [];
+  const lines = text.trim().split(/\r?\n/);
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const cols = [];
+    let cur = '';
+    let inQuote = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuote && line[i + 1] === '"') { cur += '"'; i++; }
+        else inQuote = !inQuote;
+      } else if (ch === ',' && !inQuote) {
+        cols.push(cur.trim()); cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    cols.push(cur.trim());
+    rows.push(cols);
+  }
+  return rows;
+}
+
+/**
+ * Genera y descarga un .xlsx real usando SheetJS (window.XLSX).
+ * Si SheetJS no cargó, hace fallback a CSV con BOM.
+ */
+function downloadXlsx(csvText, filename) {
+  const rows = parseCsv(csvText);
+  if (!rows.length) return;
+
+  // Intentar con SheetJS (cargado desde CDN en index.html)
+  if (window.XLSX) {
+    try {
+      const ws = window.XLSX.utils.aoa_to_sheet(rows);
+
+      // Auto-ancho de columnas: calcular el máximo de chars por columna
+      const colWidths = rows[0].map((_, ci) =>
+        Math.min(40, Math.max(10, ...rows.map(r => (r[ci] || '').length + 2)))
+      );
+      ws['!cols'] = colWidths.map(w => ({ wch: w }));
+
+      // Estilo de cabecera — negrita en la primera fila (solo xlsx)
+      const range = window.XLSX.utils.decode_range(ws['!ref']);
+      for (let c = range.s.c; c <= range.e.c; c++) {
+        const cell = ws[window.XLSX.utils.encode_cell({ r: 0, c })];
+        if (cell) {
+          cell.s = { font: { bold: true }, fill: { fgColor: { rgb: 'D9E1F2' } } };
+        }
+      }
+
+      const wb = window.XLSX.utils.book_new();
+      window.XLSX.utils.book_append_sheet(wb, ws, 'Datos');
+      window.XLSX.writeFile(wb, filename);
+      return;
+    } catch (e) {
+      console.warn('[xlsx] SheetJS error, fallback a CSV:', e);
+    }
+  }
+
+  // Fallback: CSV con BOM si SheetJS no está disponible
+  downloadTextFile('﻿' + csvText, filename.replace('.xlsx', '.csv'), 'text/csv;charset=utf-8');
+}
+
+function downloadTextFile(content, filename, mime = 'text/plain;charset=utf-8') {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/**
  * Decide qué formatos ofrecer según el contenido del bloque de código.
- * Siempre ofrece TXT. Agrega CSV si parece una tabla CSV. Agrega MD si hay markdown.
  */
 function detectDownloadFormats(rawText, codeText) {
   const formats = [];
-  const linesAll = codeText.trim().split('\n');
+  const lines = codeText.trim().split('\n').filter(l => l.trim());
 
-  // ¿Es CSV? — si la mayoría de las líneas tienen comas y tienen igual cantidad de columnas
+  // ¿Es tabla CSV? — mayoría de líneas con igual cantidad de comas (≥1)
   const isCsv = (() => {
-    if (linesAll.length < 2) return false;
-    const counts = linesAll.map(l => (l.match(/,/g) || []).length);
-    const maxCount = Math.max(...counts);
-    if (maxCount === 0) return false;
-    // Al menos 60% de las líneas tienen la misma cantidad de comas que la primera
-    const consistent = counts.filter(c => c === counts[0]).length / counts.length;
-    return consistent >= 0.6;
+    if (lines.length < 2) return false;
+    const counts = lines.map(l => (l.match(/,/g) || []).length);
+    if (Math.max(...counts) === 0) return false;
+    const ref = counts[0];
+    return counts.filter(c => c === ref).length / counts.length >= 0.6;
   })();
 
-  // ¿Tiene markdown? — si el rawText tiene #, **, *, -, ```
-  const isMd = /^#{1,6}\s|^\*\*|^\* |\*\*.*\*\*|^- /m.test(rawText);
+  // ¿Es Markdown? — líneas con #, **, listas, etc.
+  const isMd = /^#{1,6}\s|^\*\*|\*\*.*\*\*|^[-*]\s/m.test(rawText);
 
   if (isCsv) {
+    // Excel (.xlsx) — principal para tablas
+    formats.push({
+      label: 'Excel',
+      icon: iconXlsx(),
+      filename: 'datos.xlsx',
+      action: () => downloadXlsx(codeText, 'datos.xlsx'),
+    });
+    // CSV como alternativa
     formats.push({
       label: 'CSV',
       icon: iconCsv(),
       filename: 'datos.csv',
-      content: { text: codeText, type: 'csv' },
+      action: () => downloadTextFile('﻿' + codeText, 'datos.csv', 'text/csv;charset=utf-8'),
     });
-  }
-
-  if (isMd && !isCsv) {
+  } else if (isMd) {
     formats.push({
       label: 'Markdown',
       icon: iconMd(),
       filename: 'respuesta.md',
-      content: { text: rawText, type: 'md' },
+      action: () => downloadTextFile(rawText, 'respuesta.md'),
     });
   }
 
-  // Siempre TXT del bloque de código
+  // TXT del bloque de código — siempre disponible
   formats.push({
     label: 'TXT',
     icon: iconTxt(),
     filename: 'datos.txt',
-    content: { text: codeText, type: 'txt' },
+    action: () => downloadTextFile(codeText, 'datos.txt'),
   });
 
   return formats;
 }
 
-function downloadFile({ text, type }, filename) {
-  const isCsv = type === 'csv';
-  const mime = isCsv ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8';
-  const bom = isCsv ? '﻿' : ''; // BOM para Excel UTF-8 con tildes y ñ
-  const blob = new Blob([bom + text], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+function iconXlsx() {
+  return `<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+    <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1L14 5.5zM5.084 11.7L6.692 9.15 5.219 6.9h1.21L7.28 8.337 8.139 6.9h1.17L7.835 9.15l1.618 2.55H8.219L7.288 9.973l-.95 1.727z"/>
+  </svg>`;
 }
-
 function iconCsv() {
   return `<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
-    <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1L14 5.5zM8.5 9.5a.5.5 0 0 0-1 0v1.5H6a.5.5 0 0 0 0 1h1.5V13.5a.5.5 0 0 0 1 0V12H10a.5.5 0 0 0 0-1H8.5z"/>
+    <path d="M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1L14 5.5zM4.535 11.698c.216.223.496.387.782.457l-.189.646a2.3 2.3 0 0 1-1.028-.62c-.42-.448-.64-1.065-.625-1.728.015-.665.247-1.303.68-1.724a2.17 2.17 0 0 1 1.52-.586c.66 0 1.137.173 1.467.473l-.345.593a1.47 1.47 0 0 0-.985-.34c-.38 0-.713.133-.943.37-.23.236-.358.587-.37.985-.01.397.1.754.332.991z"/>
   </svg>`;
 }
 function iconMd() {

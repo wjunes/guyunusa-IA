@@ -2,6 +2,7 @@ import { getAssetURL }         from '../services/api.js';
 import { parseMarkdown }        from '../utils/markdown.js';
 import { formatTime }           from '../utils/helpers.js';
 import { highlightCodeBlocks }  from '../utils/messageFormat.js';
+import { buildDownloadButtons } from './chatWindow.js';
 
 export function createMessageItem(msg, userInitial = '?') {
   const isUser = msg.role === 'user';
@@ -62,6 +63,10 @@ export function createMessageItem(msg, userInitial = '?') {
     btnShare.innerHTML = iconShare();
     btnShare.addEventListener('click', () => doShare(btnShare, msg.content));
     meta.appendChild(btnShare);
+
+    // Botones de descarga contextuales (CSV, MD, TXT) — aparecen solo si hay bloque de código
+    const downloadBtns = buildDownloadButtons(bubble, msg.content);
+    downloadBtns.forEach(btn => meta.appendChild(btn));
   }
 
   body.appendChild(bubble);

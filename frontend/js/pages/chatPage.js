@@ -494,32 +494,46 @@ function injectImagePreviewToLastUserMsg(imageData) {
 }
 
 /**
- * Si la respuesta del asistente contiene bloques de código,
- * agrega un botón de descarga al meta del mensaje.
+ * Si la respuesta tiene un bloque de código y el archivo adjunto era CSV/TXT/etc.,
+ * conserva el botón legacy de descarga con el nombre del archivo original.
+ * Los botones contextuales (CSV, MD, TXT) ya los agrega finalizeStream vía buildDownloadButtons.
+ * Esta función solo agrega el botón de descarga cuando el usuario subió un archivo
+ * con extensión reconocida y quiere descargar la respuesta en ese mismo formato.
  */
 function addDownloadButtonIfCodePresent(streamRef, originalFilename) {
-  if (!streamRef?.bubbleEl) return;
+  if (!streamRef?.bubbleEl || !originalFilename) return;
   const codeEl = streamRef.bubbleEl.querySelector('pre code');
   if (!codeEl) return;
 
-  // Intentar preservar la extensión del archivo original
-  const downloadName = originalFilename || 'resultado.txt';
-  const codeContent = codeEl.textContent || '';
+  const ext = (originalFilename.split('.').pop() || '').toLowerCase();
+  // Solo si el archivo original tenía extensión descargable relevante
+  const relevantExts = new Set(['csv', 'txt', 'tsv', 'json', 'xml', 'sql', 'md', 'yaml', 'yml']);
+  if (!relevantExts.has(ext)) return;
 
+  const codeContent = codeEl.textContent || '';
   const meta = streamRef.bodyEl?.querySelector('.c-message__meta');
   if (!meta) return;
 
+  // Evitar duplicado si buildDownloadButtons ya insertó un botón para el mismo formato
+  const alreadyHasBtn = [...meta.querySelectorAll('.c-message__download-btn')]
+    .some(b => b.title.includes(`.${ext}`));
+  if (alreadyHasBtn) return;
+
   const btn = document.createElement('button');
-  btn.className = 'c-message__download';
-  btn.title = `Descargar ${downloadName}`;
+  btn.className = 'c-message__download-btn';
+  btn.title = `Descargar ${originalFilename}`;
   btn.setAttribute('aria-label', 'Descargar archivo');
-  btn.innerHTML = iconDownload();
-  btn.addEventListener('click', () => downloadText(codeContent, downloadName));
-  meta.insertBefore(btn, meta.firstChild);
+  btn.innerHTML = `${iconDownload()}<span class="c-message__download-label">${ext.toUpperCase()}</span>`;
+  btn.addEventListener('click', () => downloadFile(codeContent, originalFilename));
+  meta.appendChild(btn);
 }
 
-function downloadText(content, filename) {
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+function downloadFile(content, filename) {
+  const ext = (filename.split('.').pop() || '').toLowerCase();
+  const isCsv = ext === 'csv';
+  const mime = isCsv ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8';
+  const bom = isCsv ? '﻿' : ''; // BOM para Excel UTF-8 con tildes y ñ
+  const blob = new Blob([bom + content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

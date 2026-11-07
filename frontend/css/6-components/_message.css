@@ -137,14 +137,14 @@
   color: var(--text-muted);
 }
 
-/* Botón copiar — siempre visible en desktop, opacity 0 oculto */
-/* Botones de acción en mensajes (copiar, compartir) */
+/* Botones de acción en mensajes (copiar, compartir, descarga) */
 .c-message__copy,
-.c-message__share {
+.c-message__share,
+.c-message__download-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
+  gap: 3px;
   height: 22px;
   border-radius: var(--radius-sm);
   border: none;
@@ -156,10 +156,29 @@
     opacity 150ms,
     color 150ms,
     background 150ms;
+  padding: 0 5px;
+  white-space: nowrap;
 }
+
+/* Copiar y compartir: solo icono */
+.c-message__copy,
+.c-message__share {
+  width: 22px;
+  padding: 0;
+}
+
+/* Botones de descarga: icono + etiqueta */
+.c-message__download-btn {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  border: 1px solid transparent;
+}
+
 /* Mostrar al hover del mensaje completo */
 .c-message:hover .c-message__copy,
-.c-message:hover .c-message__share {
+.c-message:hover .c-message__share,
+.c-message:hover .c-message__download-btn {
   opacity: 1;
 }
 .c-message__copy:hover,
@@ -167,11 +186,24 @@
   color: var(--accent);
   background: var(--accent-bg);
 }
+.c-message__download-btn:hover {
+  color: var(--accent);
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+
+/* Etiqueta del botón de descarga */
+.c-message__download-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
 
 /* En touch (mobile) — siempre visible */
 @media (hover: none) {
   .c-message__copy,
-  .c-message__share {
+  .c-message__share,
+  .c-message__download-btn {
     opacity: 1 !important;
   }
 }
