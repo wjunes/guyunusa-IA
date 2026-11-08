@@ -476,7 +476,7 @@ export async function sendMessageStream(req, res) {
     let modelOverride = null;
 
     if (hasImage) {
-      modelOverride = 'deepseek-v4-flash-vision-exp'; // Modelo con soporte de visión
+      modelOverride = 'deepseek-flash'; // Flash soporta visión (V4.1-Flash-1017)
       const lastUserIdx = prepared.messages.map(m => m.role).lastIndexOf('user');
       if (lastUserIdx >= 0) {
         const textContent = prepared.messages[lastUserIdx].content || content;
@@ -493,7 +493,7 @@ export async function sendMessageStream(req, res) {
             },
           ],
         };
-        logger.info(`[image] Imagen adjunta detectada, forzando modelo deepseek-v4-flash-vision-exp`);
+        logger.info(`[image] Imagen adjunta detectada, forzando modelo deepseek-flash`);
       }
     }
 
