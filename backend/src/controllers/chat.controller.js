@@ -320,7 +320,8 @@ async function saveResponse(convId, content, provider, tokens, userContent) {
    ══════════════════════════════════════════════ */
 export async function sendMessage(req, res) {
   const { conversation_id, content } = req.body;
-  if (!content?.trim()) {
+  const hasImageAttached = !!(image && typeof image === 'string' && image.startsWith('data:image/'));
+  if (!content?.trim() && !hasImageAttached) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({ ok: false, message: 'El mensaje no puede estar vacío' });
   }
 
@@ -435,7 +436,8 @@ async function readStream(response, send) {
 export async function sendMessageStream(req, res) {
   const { conversation_id, content, file_name, file_content, image, imageAction } = req.body;
 
-  if (!content?.trim()) {
+  const hasImageAttached = !!(image && typeof image === 'string' && image.startsWith('data:image/'));
+  if (!content?.trim() && !hasImageAttached) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({ ok: false, message: 'El mensaje no puede estar vacío' });
   }
 
