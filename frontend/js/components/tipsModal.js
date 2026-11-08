@@ -34,8 +34,8 @@ export function openTipsModal() {
         o cualquier tema de actualidad.</p>
 
         <h3>🧉 Conocimiento uruguayo</h3>
-        <p>Guyunusa cuenta con más de <strong>1.600 documentos verificados</strong> en
-        <strong>70 dominios</strong>: historia, cultura, Carnaval, candombe, música,
+        <p>Guyunusa cuenta con más de <strong>2.000 documentos verificados</strong> en
+        <strong>100 dominios</strong>: historia, cultura, Carnaval, candombe, música,
         deportes, cine y audiovisual, gastronomía, turismo, educación, salud,
         ciencia, tecnología, energía, medio ambiente, defensa, seguridad,
         economía, comercio exterior, arquitectura, patrimonio, transporte,
@@ -62,6 +62,14 @@ export function openTipsModal() {
         <strong>compartir</strong>. En el celular se abre el menú de compartir
         del sistema (WhatsApp, Telegram, etc.).</p>
 
+
+        <h3>📥 Descargar respuestas</h3>
+        <p>Cuando Guyunusa genera una <strong>tabla o planilla</strong>, aparecen botones
+        para descargarla: <strong>Excel (.xlsx)</strong> con columnas y filas perfectamente
+        formateadas listas para usar, <strong>CSV</strong> para importar en otras apps, y
+        <strong>TXT</strong> con el texto del bloque. Los botones aparecen al pasar el mouse
+        por la respuesta (en celular siempre visibles).</p>
+
         <h3>🎬 Videos</h3>
         <p>Pedile a Guyunusa que te muestre un video sobre cualquier tema.
         Por ejemplo: <em>"mostrá un video de candombe"</em> o
@@ -73,6 +81,14 @@ export function openTipsModal() {
         Por ejemplo: <em>"foto de la Rambla de Montevideo"</em> o
         <em>"imagen del Palacio Salvo"</em>. Las imágenes aparecen
         en una grilla debajo de la respuesta.</p>
+
+
+        <h3>✏️ Editar imágenes</h3>
+        <p>Subí una imagen y pedile a Guyunusa que la modifique:
+        <em>"convertí esta foto a estilo acuarela"</em>,
+        <em>"cambiá el fondo por un atardecer"</em>,
+        <em>"redimensioná al 50%"</em>. También podés generar imágenes nuevas
+        describiéndolas con palabras.</p>
 
         <h3>⚡ Si la respuesta se corta</h3>
         <p>A veces las respuestas largas pueden cortarse. Guyunusa intenta
