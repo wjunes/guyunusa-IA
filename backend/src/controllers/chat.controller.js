@@ -477,6 +477,22 @@ export async function sendMessageStream(req, res) {
 
     if (hasImage) {
       modelOverride = 'deepseek-flash'; // Flash soporta visión (V4.1-Flash-1017)
+
+      // Comprimir imagen antes de enviar a DeepSeek (máx 1024px, calidad 80%)
+      let imageForApi = image;
+      try {
+        const { default: sharpLib } = await import('sharp');
+        const imgBuf = Buffer.from(image.split(',')[1], 'base64');
+        const compressed = await sharpLib(imgBuf)
+          .resize(1024, 1024, { fit: 'inside', withoutEnlargement: true })
+          .jpeg({ quality: 80 })
+          .toBuffer();
+        imageForApi = `data:image/jpeg;base64,${compressed.toString('base64')}`;
+        logger.info(`[image] Imagen comprimida: ${imgBuf.length} → ${compressed.length} bytes`);
+      } catch (e) {
+        logger.warn(`[image] No se pudo comprimir imagen, usando original: ${e.message}`);
+      }
+
       const lastUserIdx = prepared.messages.map(m => m.role).lastIndexOf('user');
       if (lastUserIdx >= 0) {
         const textContent = prepared.messages[lastUserIdx].content || content;
@@ -485,7 +501,7 @@ export async function sendMessageStream(req, res) {
           content: [
             {
               type: 'image_url',
-              image_url: { url: image },
+              image_url: { url: imageForApi },
             },
             {
               type: 'text',
