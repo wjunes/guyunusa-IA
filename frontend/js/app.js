@@ -88,7 +88,12 @@ async function init() {
   // 7. Re-montar cuando cambia el idioma
   EventBus.on('lang:changed', () => router._resolve());
 
-  // 8. Arrancar — siempre llega acá
+  // 8. Toast "Instalar app" en navegador móvil (solo una vez por sesión)
+  if (Platform.isMobileBrowser) {
+    showInstallToast();
+  }
+
+  // 9. Arrancar — siempre llega acá
   router.start();
 }
 
@@ -109,6 +114,59 @@ function showNetworkBanner(connected) {
   document.body.prepend(banner);
 }
 
+
+function showInstallToast() {
+  // Solo una vez por sesión de navegador
+  if (sessionStorage.getItem('install_toast_shown')) return;
+  sessionStorage.setItem('install_toast_shown', '1');
+
+  const PLAY_URL = 'https://play.google.com/store/apps/details?id=uy.guyunusa.app';
+  const DURATION = 5000; // 5 segundos
+
+  const toast = document.createElement('div');
+  toast.id = 'install-toast';
+  toast.setAttribute('role', 'button');
+  toast.setAttribute('aria-label', 'Instalar app en Google Play');
+  toast.style.cssText = `
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(100px);
+    background:#1a1a2e;color:#fff;
+    border:1.5px solid #7c5cbf;border-radius:14px;
+    padding:12px 20px;
+    display:flex;align-items:center;gap:10px;
+    font-family:system-ui,sans-serif;font-size:14px;font-weight:600;
+    box-shadow:0 4px 20px rgba(0,0,0,0.4);
+    cursor:pointer;z-index:9998;
+    transition:transform 0.35s cubic-bezier(.34,1.56,.64,1), opacity 0.3s ease;
+    white-space:nowrap;
+  `;
+  toast.innerHTML = `
+    <img src="https://play.google.com/favicon.ico" width="20" height="20" alt="" style="border-radius:4px;flex-shrink:0;">
+    <span>📲 Instalar app</span>
+    <span style="font-size:11px;opacity:.7;font-weight:400;">Gratis en Play Store</span>
+  `;
+
+  document.body.appendChild(toast);
+
+  // Animar entrada
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      toast.style.transform = 'translateX(-50%) translateY(0)';
+    });
+  });
+
+  const dismiss = () => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(-50%) translateY(100px)';
+    setTimeout(() => toast.remove(), 350);
+  };
+
+  toast.addEventListener('click', () => {
+    window.open(PLAY_URL, '_blank', 'noopener');
+    dismiss();
+  });
+
+  setTimeout(dismiss, DURATION);
+}
 init().catch(err => {
   // Último recurso — si init() explota de todas formas
   console.error('[app] Error fatal en init():', err);
