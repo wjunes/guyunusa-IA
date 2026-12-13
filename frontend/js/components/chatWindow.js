@@ -6,7 +6,6 @@ import {
   createMessageItem,
   createTypingIndicator
 } from './messageItem.js';
-import { createStoryCard } from './storyCard.js';
 import { openTipsModal } from './tipsModal.js';
 import { parseMarkdown } from '../utils/markdown.js';
 import { highlightCodeBlocks } from '../utils/messageFormat.js';
@@ -33,7 +32,6 @@ export function renderChatWindow(store) {
     messages.forEach(msg => list.appendChild(createMessageItem(msg, userInit)));
     scrollToBottom(list);
   } else {
-    list.insertBefore(createStoryCard(getLang()), list.firstChild);
     // Listener del enlace de tips
     document.getElementById('usage-tips-link')?.addEventListener('click', (e) => {
       e.preventDefault();
