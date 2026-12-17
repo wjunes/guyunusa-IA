@@ -1,0 +1,33 @@
+{
+  "domain": "deporte-institucional-reglamentacion-uy",
+  "enabled": true,
+  "frequency": "quarterly",
+  "tier": 2,
+  "auto_approve_threshold": 90,
+  "review_threshold": 80,
+  "discard_threshold": 55,
+  "topics": [
+    "estatuto AUF Asociación Uruguaya de Fútbol reglamento general",
+    "OFI Organización del Fútbol del Interior estatuto reglamento Congreso Ordinario circular",
+    "reglamento disciplinario código de penas fútbol Uruguay",
+    "pases y transferencias jugadores Uruguay reglamento",
+    "estatuto del futbolista profesional Mutual Uruguaya de Futbolistas convenio colectivo",
+    "estatuto social club Nacional Peñarol Defensor Danubio socios comisión directiva",
+    "sociedades anónimas deportivas Uruguay Ley 17.292 SAD",
+    "FIFA estatutos reglamento estatuto transferencia jugadores RETJ",
+    "CONMEBOL reglamento licencias de clubes Libertadores",
+    "licencias de clubes AUF reglamento",
+    "Secretaría Nacional del Deporte Ley 19.828 asociaciones civiles deportivas MEC personería",
+    "federaciones deportivas Uruguay estatutos reglamentos"
+  ],
+  "sources": [
+    {"name": "OFI - Estatuto y Reglamentos (sitio oficial)", "url": "https://docs.ofi.org.uy/reglamento/", "type": "normativa_oficial"},
+    {"name": "AUF - Sitio oficial", "url": "https://www.auf.org.uy/", "type": "normativa_oficial"},
+    {"name": "FIFA - Legal documents", "url": "https://legal.fifa.com/es/legal/documents", "type": "normativa_internacional"},
+    {"name": "CONMEBOL - Sitio oficial", "url": "https://www.conmebol.com/", "type": "normativa_internacional"},
+    {"name": "IMPO - Normativa y avisos legales del Uruguay", "url": "https://www.impo.com.uy", "type": "legislacion"},
+    {"name": "Club Nacional de Football - Estatutos", "url": "https://nacional.uy/club/institucional/estatutos", "type": "club"},
+    {"name": "MEC - Asociaciones civiles (reconocimiento y estatutos)", "url": "https://www.gub.uy/ministerio-educacion-cultura", "type": "gobierno"},
+    {"name": "Secretaría Nacional del Deporte", "url": "https://www.gub.uy/secretaria-nacional-deporte", "type": "gobierno"}
+  ]
+}
